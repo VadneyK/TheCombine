@@ -1,5 +1,7 @@
 import { ThemeProvider } from "@mui/material/styles";
+import "@testing-library/jest-dom";
 import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import configureMockStore from "redux-mock-store";
 
@@ -14,8 +16,10 @@ jest.mock("backend/localStorage", () => ({
 }));
 jest.mock("components/Project/ProjectActions", () => ({}));
 jest.mock("react-router", () => ({
-  useNavigate: jest.fn(),
+  useNavigate: () => mockNavigate,
 }));
+
+const mockNavigate = jest.fn();
 
 const mockStore = configureMockStore()(defaultState);
 
@@ -32,6 +36,43 @@ describe("UserMenu", () => {
     });
     expect(screen.queryAllByRole("button")).toHaveLength(1);
   });
+
+  describe("keyboard", () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+    });
+
+    it("focuses the first item when opened with Enter", async () => {
+      await renderUserMenuAndOpenWithEnter();
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      expect(menuItemFocusedId()).toEqual("user-menu-user");
+    });
+
+    it("focuses Site Settings first for admins", async () => {
+      await renderUserMenuAndOpenWithEnter(true);
+      expect(menuItemFocusedId()).toEqual("user-menu-admin");
+    });
+
+    it("moves through the items with the arrow keys", async () => {
+      await renderUserMenuAndOpenWithEnter();
+      await userEvent.keyboard("{ArrowDown}");
+      expect(menuItemFocusedId()).toEqual("user-menu-guide");
+      await userEvent.keyboard("{ArrowDown}");
+      expect(menuItemFocusedId()).toEqual("user-menu-logout");
+      // Skips the disabled version item and wraps to the top.
+      await userEvent.keyboard("{ArrowDown}");
+      expect(menuItemFocusedId()).toEqual("user-menu-user");
+      await userEvent.keyboard("{ArrowUp}");
+      expect(menuItemFocusedId()).toEqual("user-menu-logout");
+    });
+
+    it("selects the focused item with Enter", async () => {
+      await renderUserMenuAndOpenWithEnter();
+      await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+      expect(mockNavigate).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledWith(Path.Login);
+    });
+  });
 });
 
 describe("UserMenuList", () => {
@@ -44,6 +85,29 @@ describe("UserMenuList", () => {
     expect(adminMenuItems).toBe(normalMenuItems + 1);
   });
 });
+
+async function renderUserMenuAndOpenWithEnter(isAdmin = false): Promise<void> {
+  const store = configureMockStore()({
+    ...defaultState,
+    loginState: { ...defaultState.loginState, isAdmin },
+  });
+  await act(async () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <Provider store={store}>
+          <UserMenu currentTab={Path.Root} />
+        </Provider>
+      </ThemeProvider>
+    );
+  });
+  // Tab to the avatar button and open the menu with Enter.
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+}
+
+function menuItemFocusedId(): string | undefined {
+  return document.activeElement?.id;
+}
 
 async function renderMenuList(isAdmin = false): Promise<void> {
   await act(async () => {

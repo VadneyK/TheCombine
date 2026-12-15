@@ -15,7 +15,6 @@ import {
 } from "@mui/material";
 import {
   type CSSProperties,
-  type ForwardedRef,
   type MouseEvent,
   type ReactElement,
   useState,
@@ -106,13 +105,19 @@ export default function UserMenu(props: TabProps): ReactElement {
 }
 
 interface UserMenuListProps {
+  /** Set by the parent MUI MenuList when the menu opens. */
+  autoFocus?: boolean;
   isAdmin: boolean;
   onSelect: () => void;
-  forwardedRef?: ForwardedRef<any>;
 }
 
 /**
  * UserMenu options: site settings (for admins), user settings, log out
+ *
+ * The items are returned without a wrapper element so that they are direct
+ * children of the MUI MenuList, which moves focus between its children with
+ * the arrow keys. The `autoFocus` that MenuList gives its first child is
+ * passed on to the first item, so focus enters the menu when it opens.
  */
 export function UserMenuList(props: UserMenuListProps): ReactElement {
   const combineAppRelease = RuntimeConfig.getInstance().appRelease();
@@ -122,10 +127,11 @@ export function UserMenuList(props: UserMenuListProps): ReactElement {
   const iconStyle: CSSProperties = { marginInlineEnd: 6 };
 
   return (
-    <div ref={props.forwardedRef}>
+    <>
       {/* Only show Site Settings link to Admin users. */}
       {props.isAdmin && (
         <MenuItem
+          autoFocus={props.autoFocus}
           id={`${idAffix}-admin`}
           onClick={() => {
             navigate(Path.SiteSettings);
@@ -138,6 +144,7 @@ export function UserMenuList(props: UserMenuListProps): ReactElement {
       )}
 
       <MenuItem
+        autoFocus={props.autoFocus && !props.isAdmin}
         id={`${idAffix}-user`}
         onClick={() => {
           navigate(Path.UserSettings);
@@ -177,6 +184,6 @@ export function UserMenuList(props: UserMenuListProps): ReactElement {
       >
         {combineAppRelease}
       </MenuItem>
-    </div>
+    </>
   );
 }
